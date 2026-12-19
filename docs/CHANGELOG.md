@@ -1,5 +1,51 @@
 # Changelog
 
+## Unreleased - registration and password reset protection, IP block list
+
+**Added**
+- `blocked_ips` (`BLOCKED_IPS`): addresses and subnets, comma-separated,
+  that get a bare `403` on every route of the application. The check is the first
+  global middleware, in memory, without the database or cache. Switched off with
+  `host_integration.block_ips = false`.
+- `ip_limits` - guest actions per IP: `registration` (`CABINET_REGISTRATION_MAX_PER_IP`,
+  default 2 per `CABINET_REGISTRATION_DECAY_MINUTES`, default 60; only created users
+  count, the form and the first Google/Apple sign-in share it) and `password_reset`
+  (`CABINET_PASSWORD_RESET_INTERVAL_MINUTES`, default 5: a sent reset email at most
+  once per interval per IP). `0` lifts a limit. Service `IpThrottle` for hosts with their own controllers;
+  a social sign-in over the limit throws `SignUpThrottledException` before the user is
+  created and returns to the sign-in page with status `registration-throttled`.
+- `captcha`: Cloudflare Turnstile on the registration and forgotten-password forms,
+  enabled when both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` are set. Service
+  `CaptchaService` (`clientConfig()` for the page prop `captcha`, `ensurePassed()`
+  before field validation); component `pages/Auth/CaptchaWidget.vue`. When Cloudflare
+  cannot be reached, the form is refused rather than let through.
+- `REGISTRATION_APPROVAL_EMAILS` replaces `ONBOARDING_REGISTRATION_APPROVAL_EMAILS`
+  for `cabinet_onboarding.registration_approval_emails`; the old name is still read
+  as a fallback.
+- `login_access` (`CABINET_LOGIN`, `open` by default; anything else reads as
+  `closed`): with `closed`, new sign-ins (form, Google/Apple) are refused except for
+  the super-administrator and holders of `login_closed_bypass_permission`
+  (`sysper-users`); open sessions are kept. A closed sign-in also closes registration.
+  The sign-in page shows status `login-closed` up front. Support class `LoginMode`.
+- `registration_closed_redirect` (`CABINET_REGISTRATION_CLOSED_REDIRECT`, default
+  `false`): with registration `closed`, the registration and social sign-in routes
+  return to the sign-in page with status `registration-closed` ("under maintenance")
+  instead of `404`.
+
+## Unreleased — Table drops its row selection on unmount
+
+**Fixed**
+- `Table` clears the `selected` flag of its rows when it unmounts. Rows of a shared
+  dictionary (`$dictionaries.*`) kept the flag after leaving the page, so a table of
+  the same dictionary on the next page showed a row as selected while the page had
+  no current row.
+
+## Unreleased — ModalCard title slot
+
+**Added**
+- `ModalCard` `#title` slot: replaces the translated `title` text. For a title
+  that is data (a record name) and must not go through `$t()`.
+
 ## Unreleased — horizontal scroll instead of hiding columns on narrow screens
 
 **Added**

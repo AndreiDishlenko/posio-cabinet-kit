@@ -5,6 +5,8 @@ namespace Posio\CabinetKit\Repositories;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Posio\CabinetKit\Exceptions\SignUpThrottledException;
+use Posio\CabinetKit\Services\IpThrottle;
 
 class UserRepository
 {
@@ -55,6 +57,11 @@ class UserRepository
             }
 
             return $user;
+        }
+
+        // Дальше заводится новая учётка - это регистрация, и лимит с одного IP общий с формой.
+        if (app(IpThrottle::class)->tooMany(request(), IpThrottle::REGISTRATION)) {
+            throw new SignUpThrottledException();
         }
 
         $attributes = [

@@ -4,7 +4,10 @@
 
 		<!-- Card header -->
 		<div class="card-header">
-			<div v-if="title" class="card-title text-center">{{ title ? $t(title) : '' }}</div>
+			<!-- Слот — для заголовка-данных (название записи), которые нельзя пускать через перевод -->
+			<div v-if="title || $slots.title" class="card-title text-center">
+				<slot name="title">{{ $t(title) }}</slot>
+			</div>
 			<div v-if="message" class="card-subheader text-center text-secondary w-full">
 				{{ message ? $t(message) : message }}
 			</div>		

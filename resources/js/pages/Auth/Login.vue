@@ -93,7 +93,7 @@
         },
         computed: {
             status_is_error() {
-                return ['verification-link-invalid', 'verification-link-broken', 'social-auth-failed'].includes(this.status);
+                return ['verification-link-invalid', 'verification-link-broken', 'social-auth-failed', 'registration-throttled', 'registration-closed', 'login-closed'].includes(this.status);
             }
         },
         mounted() {

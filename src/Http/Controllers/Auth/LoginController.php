@@ -12,6 +12,7 @@ use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Posio\CabinetKit\Services\RegistrationApprovalService;
 use Posio\CabinetKit\Support\CabinetRedirects;
+use Posio\CabinetKit\Support\LoginMode;
 
 class LoginController extends Controller
 {
@@ -20,7 +21,8 @@ class LoginController extends Controller
         // Outcome of whatever sent the visitor back here — a verification link,
         // a finished password reset, an abandoned social sign-in.
         return Inertia::render('pages/Auth/Login', [
-            'status' => session('status'),
+            // При закрытом входе посетитель узнаёт об этом до того, как введёт пароль.
+            'status' => session('status') ?? (LoginMode::isClosed() ? 'login-closed' : null),
             // Почта, под которой предлагают войти (например после смены аккаунта при подтверждении).
             'email' => session('email'),
         ]);
@@ -46,6 +48,15 @@ class LoginController extends Controller
         }
 
         RateLimiter::clear($this->throttleKey($request));
+
+        if (! LoginMode::admits(Auth::user())) {
+            Auth::guard('web')->logout();
+            $request->session()->regenerate();
+
+            throw ValidationException::withMessages([
+                'email' => __('cabinet-kit::auth.login_closed'),
+            ]);
+        }
 
         // Неподтверждённого пускаем — ему нужен экран подтверждения почты; подтверждённому
         // без одобрения администратора входить некуда.

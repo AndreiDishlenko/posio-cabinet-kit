@@ -13,8 +13,16 @@ class RequireRegistrationNotClosed
 {
     public function handle(Request $request, Closure $next)
     {
-        abort_unless(RegistrationMode::allowsSignUp(), 404);
+        if (RegistrationMode::allowsSignUp()) {
+            return $next($request);
+        }
 
-        return $next($request);
+        // Регистрация закрыта на время, а не насовсем: посетитель с кнопки «Зареєструватися»
+        // получает объяснение на экране входа вместо пустой страницы 404.
+        if (config('cabinet-kit.registration_closed_redirect', false)) {
+            return redirect()->route('login')->with('status', 'registration-closed');
+        }
+
+        abort(404);
     }
 }

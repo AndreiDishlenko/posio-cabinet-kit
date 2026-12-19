@@ -49,6 +49,7 @@ return [
 
     // Кому уходит письмо со ссылкой одобрения: адреса через запятую. Пусто — всем пользователям
     // с правом sysper-users. Одобрить по ссылке может только вошедший с этим правом.
-    'registration_approval_emails' => env('ONBOARDING_REGISTRATION_APPROVAL_EMAILS', ''),
+    // Прежнее имя переменной читается, пока хосты не перешли на новое.
+    'registration_approval_emails' => env('REGISTRATION_APPROVAL_EMAILS', env('ONBOARDING_REGISTRATION_APPROVAL_EMAILS', '')),
 
 ];

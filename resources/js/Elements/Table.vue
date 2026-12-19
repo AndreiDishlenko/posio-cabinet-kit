@@ -1322,6 +1322,14 @@
 			this.empty_state_timer = setTimeout(() => { this.empty_state_armed = true }, 600);
         },
         beforeUnmount() {
+            // Ознака виділення живе на самих рядках, а рядки довідника спільні для всього
+            // кабінету: без скидання таблиця того ж довідника на наступній сторінці показала б
+            // рядок виділеним, хоча сторінка про вибір нічого не знає.
+            ( this.in_data || [] ).forEach((row) => {
+                if ( row && row.selected )
+                    row.selected = false;
+            });
+
             window.removeEventListener("resize", this.updateWidth);
             clearTimeout(this.empty_state_timer);
             if (this.toolsPanelObserver) {

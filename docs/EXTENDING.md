@@ -268,7 +268,7 @@ By default the approval letter goes to every holder of `sysper-users`. To send i
 to specific addresses instead, list them comma-separated:
 
 ```dotenv
-ONBOARDING_REGISTRATION_APPROVAL_EMAILS=owner@example.com,ops@example.com
+REGISTRATION_APPROVAL_EMAILS=owner@example.com,ops@example.com
 ```
 
 An address that belongs to a cabinet user gets the letter in that user's

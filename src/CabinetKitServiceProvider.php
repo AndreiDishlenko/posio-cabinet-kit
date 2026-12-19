@@ -3,6 +3,7 @@
 namespace Posio\CabinetKit;
 
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Contracts\Http\Kernel as HttpKernel;
 use Illuminate\Database\Events\MigrationsEnded;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
@@ -25,6 +26,7 @@ use Posio\CabinetKit\Console\Commands\TestCommand;
 use Posio\CabinetKit\Services\SeoService;
 use Posio\CabinetKit\Services\SiteSettingsService;
 use Posio\CabinetKit\Http\Middleware\ApplyCabinetKitLocale;
+use Posio\CabinetKit\Http\Middleware\BlockListedIps;
 use Posio\CabinetKit\Http\Middleware\RequireSystemPasswordChange;
 use Posio\CabinetKit\Http\Middleware\SetLocale;
 use Posio\CabinetKit\Http\Middleware\ShareCabinetKitI18n;
@@ -94,6 +96,7 @@ class CabinetKitServiceProvider extends ServiceProvider
             $this->loadJsonTranslationsFrom(__DIR__.'/../lang');
         }
 
+        $this->registerIpBlockList();
         $this->registerInertiaPagePaths();
         AuthMail::register();
         $this->registerCabinetRedirects();
@@ -165,6 +168,30 @@ class CabinetKitServiceProvider extends ServiceProvider
         if ($this->integrates('site_commands')) {
             $this->commands([GenerateSitemap::class]);
         }
+    }
+
+    /**
+     * Список блокировок ставится первым звеном глобальной цепочки посредников, чтобы
+     * закрывать все маршруты приложения, включая маршруты хоста вне кабинета.
+     * Ядро HTTP к этому моменту обычно уже создано (и получило свою цепочку из
+     * настройки приложения); если ещё нет - добавляем сразу после его создания,
+     * иначе настройка приложения перезаписала бы цепочку.
+     */
+    protected function registerIpBlockList(): void
+    {
+        if (! $this->integrates('block_ips')) {
+            return;
+        }
+
+        $prepend = fn ($kernel) => $kernel->prependMiddleware(BlockListedIps::class);
+
+        if ($this->app->resolved(HttpKernel::class)) {
+            $prepend($this->app->make(HttpKernel::class));
+
+            return;
+        }
+
+        $this->app->afterResolving(HttpKernel::class, $prepend);
     }
 
     /**

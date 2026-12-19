@@ -17,6 +17,11 @@ export default {
     "registration-approved": "Registration approved. The user can now sign in to the cabinet — we have emailed them about it.",
     "registration-already-approved": "This registration has already been approved.",
     "registration-approval-link-invalid": "This approval link is no longer valid: the user was deleted or their email address has changed.",
+    "captcha-unsupported": "Your browser cannot complete the check. Update it or open this page in another browser.",
+    "login-closed": "Sign-in is temporarily unavailable: the service is under maintenance. Please try again later.",
+    "registration-closed": "Registration is temporarily unavailable: the service is under maintenance. Please try again later.",
+    "registration-throttled": "Too many users have already been registered from your network. Please try again later.",
+    "captcha-load-failed": "The check could not be loaded. Check your connection and reload the page.",
     "system-password-message": "This account was created during installation with a default password shared by every installation. Set your own password to continue.",
 
     "empty-filtered-text": "Try changing the period, the search query, or clearing the filters.",

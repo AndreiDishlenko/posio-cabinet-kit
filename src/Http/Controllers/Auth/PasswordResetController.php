@@ -13,21 +13,35 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rules\Password as PasswordRule;
 use Inertia\Inertia;
+use Posio\CabinetKit\Services\CaptchaService;
+use Posio\CabinetKit\Services\IpThrottle;
 
 class PasswordResetController extends Controller
 {
-    public function request()
+    public function request(CaptchaService $captcha)
     {
         return Inertia::render('pages/Auth/ForgotPassword', [
             'status' => session('status'),
+            'captcha' => $captcha->clientConfig(),
         ]);
     }
 
-    public function email(Request $request)
+    public function email(Request $request, CaptchaService $captcha, IpThrottle $throttle)
     {
+        $throttle->ensureAllowed($request, IpThrottle::PASSWORD_RESET);
+        // До проверки почты: иначе бот без капчи перебирает, кто зарегистрирован, и
+        // рассылает клиентам письма сброса.
+        $captcha->ensurePassed($request, CaptchaService::ACTION_PASSWORD_RESET);
+
         $request->validate(['email' => 'required|email']);
 
         $status = Password::sendResetLink($request->only('email'));
+
+        // Интервал отсчитывается от отправленного письма: опечатка в почте не запирает
+        // посетителя на весь интервал, а неизвестные почты без капчи не перебрать.
+        if ($status === Password::RESET_LINK_SENT) {
+            $throttle->hit($request, IpThrottle::PASSWORD_RESET);
+        }
 
         // По умолчанию ответ одинаков для любой почты — так по форме не выяснить, кто
         // зарегистрирован. Хост, которому важнее подсказать опечатку, включает ошибку поля.

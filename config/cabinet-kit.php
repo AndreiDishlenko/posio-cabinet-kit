@@ -61,6 +61,40 @@ return [
         // sitemap:generate and site:import-brand. Off when the host registers
         // commands under the same names: the later registration would win.
         'site_commands' => true,
+        // Block list of `blocked_ips` in front of every route of the application.
+        'block_ips' => true,
+    ],
+
+    // Адреса, которым закрыт весь сервис (сайт, кабинет, API, касса): через запятую,
+    // отдельный адрес или подсеть - 1.2.3.4, 5.6.7.0/24, 2001:db8::/32. Сверка идёт в
+    // памяти, без базы и кэша, поэтому на скорость ответа не влияет. Правка .env
+    // действует сразу, если конфиг не собран в кэш (иначе - после config:cache).
+    'blocked_ips' => env('BLOCKED_IPS', ''),
+
+    // Частота гостевых действий с одного IP; 0 снимает ограничение.
+    //   registration   - не больше max_per_ip заведённых учёток за окно decay_minutes
+    //                    (окно от первой регистрации): форма и первый вход через Google/Apple;
+    //   password_reset - отправленное письмо сброса пароля не чаще раза в interval_minutes.
+    'ip_limits' => [
+        'registration' => [
+            'max_per_ip' => (int) env('CABINET_REGISTRATION_MAX_PER_IP', 2),
+            'decay_minutes' => (int) env('CABINET_REGISTRATION_DECAY_MINUTES', 60),
+        ],
+        'password_reset' => [
+            'interval_minutes' => (int) env('CABINET_PASSWORD_RESET_INTERVAL_MINUTES', 5),
+        ],
+    ],
+
+    // Проверка «не робот» в формах регистрации и сброса пароля - Cloudflare Turnstile. Включается сама,
+    // когда заданы оба ключа виджета (панель Cloudflare → Turnstile → Add widget);
+    // сайт для этого через Cloudflare проксировать не нужно. Для разработки -
+    // тестовые ключи Cloudflare, проходящие всегда. log_channel - канал журнала сбоев
+    // связи с Cloudflare (пусто - канал по умолчанию).
+    'captcha' => [
+        'enabled' => (bool) env('CABINET_CAPTCHA_ENABLED', true),
+        'site_key' => env('TURNSTILE_SITE_KEY', ''),
+        'secret_key' => env('TURNSTILE_SECRET_KEY', ''),
+        'log_channel' => null,
     ],
 
     // How the bundled cabinet shell (side menu, burger menu, permission
@@ -94,6 +128,19 @@ return [
     //              с правом sysper-users (адресаты письма — cabinet_onboarding);
     //   open     — открыта без одобрения.
     'registration' => env('CABINET_REGISTRATION', 'closed'),
+
+    // Как отвечать на регистрацию и вход через провайдеров при закрытой регистрации:
+    // false - 404 (регистрации здесь нет вовсе); true - переход на экран входа с
+    // сообщением, что регистрация временно недоступна из-за обслуживания.
+    'registration_closed_redirect' => (bool) env('CABINET_REGISTRATION_CLOSED_REDIRECT', false),
+
+    // Новые входы в кабинет (форма, Google/Apple, регистрация):
+    //   open   - открыты;
+    //   closed - закрыты для всех, кроме администраторов платформы (супер-администратор
+    //            и держатели системного права login_closed_bypass_permission); уже открытые
+    //            сессии не прерываются. Закрытый вход закрывает и регистрацию.
+    'login_access' => env('CABINET_LOGIN', 'open'),
+    'login_closed_bypass_permission' => 'sysper-users',
 
     // Одобрение регистрации: классы писем администратору и новичку (хост со своими
     // шаблонами подставляет свои, конструктор тот же) и канал журнала для сбоев

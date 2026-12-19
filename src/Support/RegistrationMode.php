@@ -14,6 +14,11 @@ class RegistrationMode
 
     public static function current(): string
     {
+        // Регистрация открывает сессию, поэтому при закрытом входе она закрыта тоже.
+        if (LoginMode::isClosed()) {
+            return self::CLOSED;
+        }
+
         $mode = strtolower(trim((string) config('cabinet-kit.registration', self::CLOSED)));
 
         return in_array($mode, [self::APPROVAL, self::OPEN], true) ? $mode : self::CLOSED;

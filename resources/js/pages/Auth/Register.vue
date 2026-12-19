@@ -34,6 +34,11 @@
 					<p v-if="form_data_errors.password_confirmation" class="form-error" >{{ form_data_errors.password_confirmation }}</p>
 				</div>
 
+				<div v-if="captcha" class="label-group">
+					<CaptchaWidget ref="captcha" v-model="form_data.captcha_token" :site_key="captcha.site_key" action="register" />
+					<p v-if="form_data_errors.captcha_token" class="form-error" >{{ form_data_errors.captcha_token }}</p>
+				</div>
+
 				<button
 					type="submit"
 					class="w-full button primary-button button-lg text-md !mt-4"
@@ -59,10 +64,18 @@
     import AuthLayout          from '../../layouts/AuthLayout.vue';
     import SocialAuthButtons   from './SocialAuthButtons.vue';
     import PasswordInput       from '@/js/Elements/Forms/PasswordInput.vue';
+    import CaptchaWidget       from './CaptchaWidget.vue';
 
     export default {
         mixins: [sharedMixins, _formMixins],
-        components: { AuthLayout, Link, SocialAuthButtons, PasswordInput },
+        components: { AuthLayout, Link, SocialAuthButtons, PasswordInput, CaptchaWidget },
+        props: {
+            // Настройки проверки «не робот»; null - проверка выключена.
+            captcha: {
+                type: Object,
+                default: null,
+            },
+        },
         data() {
             return {
                 password_visible: false,
@@ -90,9 +103,17 @@
                 if ( !await this.validateForm() )
                     return false;
 
+                // Без пройденной проверки сервер форму не примет - не отправляем зря.
+                if ( this.captcha && !this.form_data.captcha_token ) {
+                    this.form_data_errors.captcha_token = this.$t('Confirm that you are not a robot');
+                    return false;
+                }
+
                 this.form_data.locale = this.$i18n.locale;
                 router.post( route('register'), this.form_data, {
                     onError: (errors) => {
+                        // Токен уже потрачен на этой отправке - для следующей нужен новый.
+                        this.$refs.captcha?.reset();
                         if (errors.error)
                             this.$toast.error(errors.error);
                         this.outputErrors(errors);                   

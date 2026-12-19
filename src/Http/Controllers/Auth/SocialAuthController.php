@@ -8,9 +8,12 @@ use Illuminate\Support\Facades\Log;
 use Inertia\Inertia;
 use Laravel\Socialite\Facades\Socialite;
 use Laravel\Socialite\Two\InvalidStateException;
+use Posio\CabinetKit\Exceptions\SignUpThrottledException;
+use Posio\CabinetKit\Services\IpThrottle;
 use Posio\CabinetKit\Repositories\UserRepository;
 use Posio\CabinetKit\Services\RegistrationApprovalService;
 use Posio\CabinetKit\Support\CabinetRedirects;
+use Posio\CabinetKit\Support\LoginMode;
 
 class SocialAuthController extends Controller
 {
@@ -34,6 +37,8 @@ class SocialAuthController extends Controller
             $user = $this->userRepo->findOrCreateGoogleUser($googleUser);
         } catch (InvalidStateException) {
             return $this->stateMismatch('google');
+        } catch (SignUpThrottledException) {
+            return $this->signUpThrottled();
         } catch (\Throwable $e) {
             Log::error('CabinetKit google sign-in failed: '.$this->describe($e));
 
@@ -61,6 +66,8 @@ class SocialAuthController extends Controller
             $user = $this->userRepo->findOrCreateAppleUser($appleUser);
         } catch (InvalidStateException) {
             return $this->stateMismatch('apple');
+        } catch (SignUpThrottledException) {
+            return $this->signUpThrottled();
         } catch (\Throwable $e) {
             Log::error('CabinetKit apple sign-in failed: '.$this->describe($e));
 
@@ -78,11 +85,16 @@ class SocialAuthController extends Controller
         $approvals = app(RegistrationApprovalService::class);
 
         if ($user->wasRecentlyCreated) {
+            app(IpThrottle::class)->hit(request(), IpThrottle::REGISTRATION);
             $approvals->requestApproval($user);
         }
 
         if ($approvals->isPending($user)) {
             return redirect()->route('login')->with('status', 'registration-pending-approval');
+        }
+
+        if (! LoginMode::admits($user)) {
+            return redirect()->route('login')->with('status', 'login-closed');
         }
 
         Auth::login($user, remember: true);
@@ -138,6 +150,11 @@ class SocialAuthController extends Controller
     // A failed social sign-in returns to the sign-in page with an explanation —
     // otherwise the visitor lands back where they started without a word about
     // why.
+    protected function signUpThrottled()
+    {
+        return redirect()->route('login')->with('status', 'registration-throttled');
+    }
+
     protected function backToLogin()
     {
         return redirect()->route('login')->with('status', 'social-auth-failed');
