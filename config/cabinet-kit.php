@@ -156,11 +156,21 @@ return [
         'json_redirect' => false,
     ],
 
-    // Попыток входа подряд по одной почте с одного адреса до паузы на decay_seconds;
-    // 0 снимает ограничение.
+    // Защита входа от подбора пароля: max_attempts неудач за окно window_minutes ставят
+    // вход на паузу. Паузы (минуты) растут с каждой серией подряд: первая, вторая, третья
+    // и дальше последняя. Рост сбрасывается после escalation_reset_minutes без новых пауз.
+    // Счётчики: email_ip - почта с одного адреса, ip - адрес по всем почтам (перебор списка
+    // учёток), email - почта со всех адресов (распределённый подбор); паузой по почте не
+    // закрываются адреса, с которых в учётку входили за known_ip_days.
+    // max_attempts = 0 отключает счётчик.
     'login' => [
-        'max_attempts' => 5,
-        'decay_seconds' => 60,
+        'scopes' => [
+            'email_ip' => ['max_attempts' => 5, 'window_minutes' => 15, 'pauses' => [1, 5, 15]],
+            'ip' => ['max_attempts' => 20, 'window_minutes' => 5, 'pauses' => [5, 15, 30]],
+            'email' => ['max_attempts' => 15, 'window_minutes' => 15, 'pauses' => [15, 30, 60]],
+        ],
+        'escalation_reset_minutes' => 60,
+        'known_ip_days' => 90,
     ],
 
     // Сброс пароля. report_unknown_email — неизвестная почта подсвечивается ошибкой

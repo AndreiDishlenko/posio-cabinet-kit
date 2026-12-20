@@ -1,12 +1,48 @@
 # Changelog
 
+## Unreleased - build script runs the SSR process in production mode
+
+**Fixed**
+- `scripts/kit-build.mjs` (stub `kit-build.mjs.stub`) started the pm2 SSR process
+  without `NODE_ENV=production`. Vue then ran its development build on the server and
+  printed a warning with a dump of the root component props for every rendered page
+  into the process error log (one project reached 13 GB). The process is now
+  (re)started with `NODE_ENV=production` (`pm2 restart --update-env` for an already
+  registered process, so existing processes are fixed on the next `./build`) and the
+  list is saved with `pm2 save`, so a server reboot keeps the setting.
+- A host that starts the SSR process by hand (for example from its own `buildssr`
+  npm script) must pass `NODE_ENV=production` itself.
+
 ## Unreleased - registration and password reset protection, IP block list
+
+**Changed**
+- Sign-in throttling is now three counters with growing pauses instead of one
+  fixed lockout. Service `LoginThrottle` (`ensureNotPaused()`, `recordFailure()`,
+  `recordSuccess()`, `pausedFor()`, `pausedException()`) for hosts with their own
+  login controller. Counters: `email_ip` (5 failures in 15 min, pauses 1/5/15 min),
+  `ip` across all emails (20 in 5 min, pauses 5/15/30) and `email` across all
+  addresses (15 in 15 min, pauses 15/30/60; addresses that signed in to the account
+  within `known_ip_days` are not paused by it). Each further series in a row gets the
+  next pause; growth resets after `escalation_reset_minutes` (60) without pauses.
+  Configured in `login.scopes`; `max_attempts = 0` turns a counter off.
+- Event `LoginPaused` (request, email, counter, pause number in a row, minutes) when a
+  pause starts, for a host's attack watcher; `Lockout` still fires on every attempt
+  refused during a pause.
+- `auth.throttle` now speaks in minutes (`:minutes`).
+- **Breaking config:** `login.max_attempts` / `login.decay_seconds` are replaced by
+  `login.scopes`. An old published `login` section falls back to the defaults;
+  `login.max_attempts = 0` there still turns throttling off.
 
 **Added**
 - `blocked_ips` (`BLOCKED_IPS`): addresses and subnets, comma-separated,
   that get a bare `403` on every route of the application. The check is the first
   global middleware, in memory, without the database or cache. Switched off with
   `host_integration.block_ips = false`.
+- Temporary IP blocks on top of `blocked_ips`: support class `TemporaryIpBans`
+  (`ban($ip, $minutes, $reason)`, `unban()`, `all()`, `isBanned()`) for a host's attack
+  watcher, and commands `ip:ban {ip} --minutes= --reason=`, `ip:unban {ip}`, `ip:bans`.
+  Stored in `storage/framework/cabinet-kit/ip-bans.json`, not in the database: the
+  check runs before the session and the database. Blocks expire on their own.
 - `ip_limits` - guest actions per IP: `registration` (`CABINET_REGISTRATION_MAX_PER_IP`,
   default 2 per `CABINET_REGISTRATION_DECAY_MINUTES`, default 60; only created users
   count, the form and the first Google/Apple sign-in share it) and `password_reset`

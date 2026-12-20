@@ -2,14 +2,12 @@
 
 namespace Posio\CabinetKit\Http\Controllers\Auth;
 
-use Illuminate\Auth\Events\Lockout;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Controller;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
+use Posio\CabinetKit\Services\LoginThrottle;
 use Posio\CabinetKit\Services\RegistrationApprovalService;
 use Posio\CabinetKit\Support\CabinetRedirects;
 use Posio\CabinetKit\Support\LoginMode;
@@ -28,7 +26,7 @@ class LoginController extends Controller
         ]);
     }
 
-    public function login(Request $request, RegistrationApprovalService $approvals)
+    public function login(Request $request, RegistrationApprovalService $approvals, LoginThrottle $throttle)
     {
         $credentials = $request->validate([
             'email' => 'required|email',
@@ -37,17 +35,20 @@ class LoginController extends Controller
 
         $remember = (bool) $request->boolean('remember');
 
-        $this->ensureNotLockedOut($request);
+        $throttle->ensureNotPaused($request, $credentials['email']);
 
         if (! Auth::attempt($credentials, $remember)) {
-            $this->countFailedAttempt($request);
+            $throttle->recordFailure($request, $credentials['email']);
 
-            throw ValidationException::withMessages([
+            // Неудача, начавшая паузу, сразу говорит, сколько ждать.
+            $paused = $throttle->pausedFor($request, $credentials['email']);
+
+            throw $paused > 0 ? $throttle->pausedException($paused) : ValidationException::withMessages([
                 'email' => __('These credentials do not match our records.'),
             ]);
         }
 
-        RateLimiter::clear($this->throttleKey($request));
+        $throttle->recordSuccess($request, $credentials['email']);
 
         if (! LoginMode::admits(Auth::user())) {
             Auth::guard('web')->logout();
@@ -73,48 +74,6 @@ class LoginController extends Controller
 
         // Адрес, с которого отправили на вход (ссылка одобрения из письма), важнее стартовой страницы.
         return redirect(CabinetRedirects::intended('after_login'));
-    }
-
-    // Подбор пароля: после серии неудач подряд вход по этой почте с этого адреса
-    // замирает на время, а не отвечает бесконечно «неверный пароль».
-    protected function ensureNotLockedOut(Request $request): void
-    {
-        $maxAttempts = $this->maxAttempts();
-
-        if ($maxAttempts === 0 || ! RateLimiter::tooManyAttempts($this->throttleKey($request), $maxAttempts)) {
-            return;
-        }
-
-        event(new Lockout($request));
-
-        $seconds = RateLimiter::availableIn($this->throttleKey($request));
-
-        throw ValidationException::withMessages([
-            'email' => __('cabinet-kit::auth.throttle', [
-                'seconds' => $seconds,
-                'minutes' => (int) ceil($seconds / 60),
-            ]),
-        ]);
-    }
-
-    protected function countFailedAttempt(Request $request): void
-    {
-        if ($this->maxAttempts() === 0) {
-            return;
-        }
-
-        RateLimiter::hit($this->throttleKey($request), (int) config('cabinet-kit.login.decay_seconds', 60));
-    }
-
-    // Ноль снимает ограничение.
-    protected function maxAttempts(): int
-    {
-        return max(0, (int) config('cabinet-kit.login.max_attempts', 5));
-    }
-
-    protected function throttleKey(Request $request): string
-    {
-        return Str::transliterate(Str::lower((string) $request->input('email')).'|'.$request->ip());
     }
 
     public function logout(Request $request)

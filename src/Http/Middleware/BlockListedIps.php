@@ -4,10 +4,12 @@ namespace Posio\CabinetKit\Http\Middleware;
 
 use Closure;
 use Illuminate\Http\Request;
+use Posio\CabinetKit\Support\TemporaryIpBans;
 use Symfony\Component\HttpFoundation\IpUtils;
 
-// Закрывает весь сервис адресам из списка блокировок. Стоит первым в глобальной
-// цепочке: заблокированный запрос не открывает сессию и не трогает базу.
+// Закрывает весь сервис адресам из списка блокировок и временно заблокированным (сторож
+// атак, команда ip:ban). Стоит первым в глобальной цепочке: заблокированный запрос не
+// открывает сессию и не трогает базу.
 class BlockListedIps
 {
     // Список разбирается один раз на значение настройки, а не на каждый запрос.
@@ -23,7 +25,7 @@ class BlockListedIps
     {
         $ip = $request->ip();
 
-        if ($ip !== null && static::isBlocked($ip)) {
+        if ($ip !== null && (static::isBlocked($ip) || TemporaryIpBans::isBanned($ip))) {
             // Голый ответ без шаблонов: страница ошибки приложения уводила бы на свои
             // маршруты, а они закрыты тем же списком.
             return response('Access denied', 403, ['Content-Type' => 'text/plain; charset=UTF-8']);

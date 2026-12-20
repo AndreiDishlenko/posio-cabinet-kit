@@ -21,6 +21,9 @@ use Posio\CabinetKit\Console\Commands\DoctorCommand;
 use Posio\CabinetKit\Console\Commands\GenerateSitemap;
 use Posio\CabinetKit\Console\Commands\ImportSiteBrand;
 use Posio\CabinetKit\Console\Commands\InstallCommand;
+use Posio\CabinetKit\Console\Commands\IpBanCommand;
+use Posio\CabinetKit\Console\Commands\IpBansCommand;
+use Posio\CabinetKit\Console\Commands\IpUnbanCommand;
 use Posio\CabinetKit\Console\Commands\SyncConfigCommand;
 use Posio\CabinetKit\Console\Commands\TestCommand;
 use Posio\CabinetKit\Services\SeoService;
@@ -161,6 +164,10 @@ class CabinetKitServiceProvider extends ServiceProvider
 
             if ($this->integrates('site_commands')) {
                 $this->commands([ImportSiteBrand::class]);
+            }
+
+            if ($this->integrates('block_ips')) {
+                $this->commands([IpBanCommand::class, IpUnbanCommand::class, IpBansCommand::class]);
             }
         }
 

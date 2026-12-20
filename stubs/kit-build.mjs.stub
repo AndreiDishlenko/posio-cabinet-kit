@@ -356,8 +356,19 @@ async function main() {
 	const createsSsr = hasPm2 && !ssrRegistered && environment === 'production' && existsSync(join(ROOT, 'bootstrap/ssr/ssr.js'));
 	if (ssrRegistered || createsSsr) {
 		stage('Запуск SSR');
-		if (ssrRegistered) await step(`SSR запущен: ${ssrName}`, `pm2 start ${ssrName}`);
-		else await step(`SSR создан: ${ssrName}`, `pm2 start bootstrap/ssr/ssr.js --name ${ssrName}`);
+		// SSR всегда в режиме production, и среда берётся не из сборочной (в ней куча под сборщик):
+		// в режиме разработки Vue печатает предупреждение с дампом props на каждый запрос страницы,
+		// и лог процесса за недели разрастается до десятков гигабайт.
+		const ssrEnv = { ...process.env, NODE_ENV: 'production' };
+		const startSsr = (label, cmd) => runStep(label, cmd, ssrEnv);
+
+		// Перезапуск с обновлением среды, а не простой старт: старт остановленного процесса
+		// берёт среду, сохранённую при создании, и не исправляет уже заведённые процессы.
+		if (ssrRegistered) await startSsr(`SSR запущен: ${ssrName}`, `pm2 restart ${ssrName} --update-env`);
+		else await startSsr(`SSR создан: ${ssrName}`, `pm2 start bootstrap/ssr/ssr.js --name ${ssrName}`);
+
+		// Без сохранения после перезагрузки сервера процесс поднимется со старой средой.
+		quiet('pm2 save');
 	}
 
 	let failed = !built;
