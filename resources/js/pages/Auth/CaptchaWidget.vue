@@ -34,6 +34,12 @@
 		return turnstile_loading;
 	}
 
+	// Тема виджета следует теме сайта (класс на корне), а не системной: иначе на тёмной
+	// теме при светлой системе виджет остаётся белой плашкой.
+	function siteTheme() {
+		return document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+	}
+
 	export default {
 		name: 'CaptchaWidget',
 		props: {
@@ -54,6 +60,8 @@
 		data() {
 			return {
 				widget_id: null,
+				widget_theme: null,
+				theme_observer: null,
 				problem: '',
 			}
 		},
@@ -72,10 +80,12 @@
 				if ( !this.$refs.container || !turnstile )
 					return;
 
+				this.widget_theme = siteTheme();
+
 				const options = {
 					sitekey:  this.site_key,
 					language: this.$i18n.locale,
-					theme:    'auto',
+					theme:    this.widget_theme,
 					size:     'flexible',
 					callback: (token) => {
 						this.problem = '';
@@ -95,6 +105,18 @@
 				this.widget_id = turnstile.render(this.$refs.container, options);
 			},
 
+			// Тему готового виджета не сменить, поэтому при переключении темы сайта рисуем его заново;
+			// выданный токен при этом теряется, и проверка проходится ещё раз.
+			rerenderOnThemeChange() {
+				if ( this.widget_id === null || siteTheme() === this.widget_theme )
+					return;
+
+				window.turnstile.remove(this.widget_id);
+				this.widget_id = null;
+				this.$emit('update:modelValue', '');
+				this.render();
+			},
+
 			// Токен одноразовый: после каждой отправки формы, даже неудачной, нужен новый.
 			reset() {
 				this.$emit('update:modelValue', '');
@@ -105,8 +127,14 @@
 		},
 		mounted() {
 			this.render();
+
+			this.theme_observer = new MutationObserver(() => this.rerenderOnThemeChange());
+			this.theme_observer.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
 		},
 		beforeUnmount() {
+			if ( this.theme_observer )
+				this.theme_observer.disconnect();
+
 			if ( window.turnstile && this.widget_id !== null )
 				window.turnstile.remove(this.widget_id);
 		},

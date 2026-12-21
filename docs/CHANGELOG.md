@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased - captcha widget follows the site theme
+
+**Fixed**
+- `CaptchaWidget` rendered the Turnstile widget with `theme: 'auto'`, which follows the
+  operating system theme, not the site's. On a dark site opened on a light system the
+  widget was a white box. The theme is now taken from the `dark` class on the root
+  element, and the widget is redrawn when the theme is switched (the token is dropped
+  and the check has to be passed again).
+
 ## Unreleased - build script runs the SSR process in production mode
 
 **Fixed**
